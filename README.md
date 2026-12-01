@@ -18,7 +18,7 @@ Location processing uses a transaction and a per-courier database lock. A unique
 ## Business Rules
 
 - A store entrance is detected when a courier moves from outside
-  to within 100 meters of a store, or when its initial position
+  to within 100 meters of a store or when its initial position
   is within that radius.
 - Remaining within the store radius does not create additional visits.
 - Reentries into the same store within 60 seconds of the last
@@ -39,7 +39,7 @@ Location processing uses a transaction and a per-courier database lock. A unique
 - **Observer Pattern:** Spring application events decouple courier
   location processing from store proximity detection and visitation
   logging. Store visits are processed within the existing transaction,
-  while visitation logs are emitted only after a successful commit.
+  while visitation logs are printed only after a successful commit.
 
 ## Architecture & Documentation
 
@@ -93,6 +93,26 @@ SQL client.
 
 Use the corresponding values from the `.env` file.
 
+Alternatively, access MySQL directly from the running container:
+
+```bash
+docker compose exec mysql mysql -u courier_user -p courier_tracker
+```
+
+Enter the password defined in `MYSQL_PASSWORD`.
+Adjust the username and database name if changed in `.env`.
+
+Example queries:
+
+```sql
+SELECT * FROM courier;
+SELECT * FROM courier_location ORDER BY recorded_at;
+SELECT * FROM store;
+SELECT * FROM store_visit ORDER BY visited_time;
+```
+
+Use `exit;` to leave the MySQL shell.
+
 ### Interactive API Documentation
 
 Swagger UI is available after starting the application:
@@ -100,24 +120,23 @@ Swagger UI is available after starting the application:
 http://localhost:8080/swagger-ui.html
 
 If APP_PORT is changed, use the configured port instead.
-
 All REST endpoints can be explored and tested directly
 from the browser without installing an additional HTTP client.
 
 ## API
 
 Send JSON request bodies with `Content-Type: application/json`.
-These API endpoints can be tested via API platforms such as Postman.
+These API endpoints can be tested via Swagger UI or API platforms such as Postman.
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| POST | `/api/couriers` | Register a courier with an initial position |
-| POST | `/api/couriers/courier-locations` | Submit a timestamped location |
-| GET | `/api/couriers?page=0&size=20` | List couriers |
-| GET | `/api/couriers/{courierId}` | Get a courier |
-| GET | `/api/couriers/{courierId}/courier-total-distance` | Get traveled distance in meters |
-| GET | `/api/stores` | List stores |
-| GET | `/api/stores/{storeId}` | Get a store |
+| Method | Path | Purpose                                       |
+| --- | --- |-----------------------------------------------|
+| POST | `/api/couriers` | Register a courier with an initial position   |
+| POST | `/api/couriers/courier-locations` | Submit a timestamped location (Streamed data) |
+| GET | `/api/couriers?page=0&size=20` | List couriers                                 |
+| GET | `/api/couriers/{courierId}` | Get a courier                                 |
+| GET | `/api/couriers/{courierId}/courier-total-distance` | Get traveled distance in meters               |
+| GET | `/api/stores` | List stores                                   |
+| GET | `/api/stores/{storeId}` | Get a store                                   |
 
 Register a courier using `POST /api/couriers`.
 
@@ -132,27 +151,46 @@ Submit a location using `POST /api/couriers/courier-locations`. Replace `courier
 ```
 
 ## Testing
-Unit and controller tests cover distance calculation, courier
-location processing, store visitation rules, event handling,
-request validation, and exception handling.
+Java 25 is required. Maven Wrapper is included in the project.
 
-Core business scenarios were also manually tested using Postman
-against the Dockerized application.
+Start the MySQL container:
 
-Java 25 is required. The project includes the Maven Wrapper,
-so a separate Maven installation is not necessary.
+```bash
+docker compose up -d --wait mysql
+```
 
-Windows:
+Set the environment variables using the corresponding values
+from `.env`.
 
-    .\mvnw.cmd test
+**Windows (PowerShell):**
 
-Linux/macOS:
+```powershell
+$env:MYSQL_PORT="3307"
+$env:MYSQL_DATABASE="courier_tracker"
+$env:MYSQL_USER="courier_user"
+$env:MYSQL_PASSWORD="your-password"
 
-    ./mvnw test
+.\mvnw.cmd test
+```
 
-The Spring Boot context test requires a configured and
-running MySQL database.
+**Linux/macOS:**
+
+```bash
+export MYSQL_PORT=3307
+export MYSQL_DATABASE=courier_tracker
+export MYSQL_USER=courier_user
+export MYSQL_PASSWORD=your-password
+
+./mvnw test
+```
+
+Alternatively, a local MySQL instance can be used.
+Set `MYSQL_PORT=3306` (or unset the variable), configure
+the database credentials, and initialize the schema and
+seed data using the SQL scripts in `database/`.
 
 ## Known limitations
 
 Late locations correct distance, but store visits already recorded for later timestamps are not reconciled. This can produce extra or missing visits and violate the 60-second reentry rule.
+
+As a recommendation, more extensive and detailed unit/integration/system/acceptance  testing could be conducted.

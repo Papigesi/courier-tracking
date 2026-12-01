@@ -1,6 +1,6 @@
 CREATE TABLE courier (
     courier_id BIGINT NOT NULL AUTO_INCREMENT,
-    full_name VARCHAR(255) NULL,
+    full_name VARCHAR(255) NOT NULL,
     total_travel_distance DOUBLE NOT NULL DEFAULT 0.0,
     last_lat DOUBLE NOT NULL,
     last_lng DOUBLE NOT NULL,
