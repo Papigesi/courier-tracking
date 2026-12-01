@@ -41,6 +41,17 @@ Location processing uses a transaction and a per-courier database lock. A unique
   logging. Store visits are processed within the existing transaction,
   while visitation logs are emitted only after a successful commit.
 
+## Architecture & Documentation
+
+The following diagrams describe the application architecture,
+location processing flow, and database schema:
+
+- High-Level Architecture Diagram
+- Sequence Diagram
+- EER Diagram
+
+See [Technical Documentation](docs/diagrams.md).
+
 ## Run with Docker
 
 Install Docker with Docker Compose, start Docker, and run the following from the project directory.
@@ -68,6 +79,19 @@ Install Docker with Docker Compose, start Docker, and run the following from the
 Docker builds the Java application and waits for the database health check before starting it. The scripts in `database/` create the schema and seed five stores when the MySQL volume is first initialized. Existing volumes retain their data and schema across restarts.
 
 Stop the services with `docker compose down`. Database data stays in the named volume. The Docker build skips tests.
+
+### Database Access
+
+The database can be inspected using MySQL Workbench or another
+SQL client.
+
+- Host: `127.0.0.1`
+- Port: `3307`
+- Database: `MYSQL_DATABASE`
+- Username: `MYSQL_USER`
+- Password: `MYSQL_PASSWORD`
+
+Use the corresponding values from the `.env` file.
 
 ### Interactive API Documentation
 
@@ -107,7 +131,13 @@ Submit a location using `POST /api/couriers/courier-locations`. Replace `courier
 {"courierId":1,"time":"2026-12-01T12:00:00Z","lat":40.9925,"lng":29.1246}
 ```
 
-### Testing
+## Testing
+Unit and controller tests cover distance calculation, courier
+location processing, store visitation rules, event handling,
+request validation, and exception handling.
+
+Core business scenarios were also manually tested using Postman
+against the Dockerized application.
 
 Java 25 is required. The project includes the Maven Wrapper,
 so a separate Maven installation is not necessary.
@@ -123,6 +153,6 @@ Linux/macOS:
 The Spring Boot context test requires a configured and
 running MySQL database.
 
-## Known limitation
+## Known limitations
 
 Late locations correct distance, but store visits already recorded for later timestamps are not reconciled. This can produce extra or missing visits and violate the 60-second reentry rule.
