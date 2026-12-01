@@ -60,20 +60,14 @@ public class CourierServiceImpl implements CourierService {
         if (courier.getLastTime() == null) {
             updateLastLocation(courier, courierLocation);
         } else if (courierLocation.getRecordedAt().isAfter(courier.getLastTime())) {
-            InOrderTimeProcess(courier,  courierLocation);
+            inOrderTimeProcess(courier,  courierLocation);
         } else {
             disorderedTimeProcess(courier, courierLocation);
         }
 
         courierLocationRepository.save(courierLocation);
         // If a courier enters a 100-meter radius of a Migros store, store courier to the db table
-        eventPublisher.publishEvent(CourierProximityEvent.builder()
-                .courierId(courierId)
-                .recordedAt(courierLocation.getRecordedAt())
-                .lat(courierLocation.getLat())
-                .lng(courierLocation.getLng())
-                .build()
-        );
+        publishProximityEvent(courierLocation);
     }
 
     @Override
@@ -114,6 +108,9 @@ public class CourierServiceImpl implements CourierService {
                 .build();
         courierLocationRepository.save(firstLocation);
 
+        // First location event
+        publishProximityEvent(firstLocation);
+
         return CourierResponseDto.toDto(newCourier);
     }
 
@@ -130,7 +127,7 @@ public class CourierServiceImpl implements CourierService {
     }
 
     // If the data arrives in the correct order, it is processed directly
-    private void InOrderTimeProcess(Courier courier, CourierLocation courierLocation) {
+    private void inOrderTimeProcess(Courier courier, CourierLocation courierLocation) {
         Double distance = calculationService.calculateDistance(
                 courier.getLastLat(), courier.getLastLng(), courierLocation.getLat(), courierLocation.getLng()
         );
@@ -169,5 +166,15 @@ public class CourierServiceImpl implements CourierService {
         }
 
         courier.setTotalTravelDistance(correctedDistance);
+    }
+
+    private void publishProximityEvent(CourierLocation location) {
+        eventPublisher.publishEvent(CourierProximityEvent.builder()
+                .courierId(location.getCourier().getCourierId())
+                .recordedAt(location.getRecordedAt())
+                .lat(location.getLat())
+                .lng(location.getLng())
+                .build()
+        );
     }
 }

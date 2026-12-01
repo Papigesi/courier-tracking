@@ -5,7 +5,7 @@ import com.startupheroes_experimental.courier_tracking.courier.entity.CourierLoc
 import com.startupheroes_experimental.courier_tracking.courier.event.CourierProximityEvent;
 import com.startupheroes_experimental.courier_tracking.courier.repository.CourierLocationRepository;
 import com.startupheroes_experimental.courier_tracking.courier.repository.CourierRepository;
-import com.startupheroes_experimental.courier_tracking.store.StoreVisitationEvent;
+import com.startupheroes_experimental.courier_tracking.store.event.StoreVisitationEvent;
 import com.startupheroes_experimental.courier_tracking.store.entity.Store;
 import com.startupheroes_experimental.courier_tracking.store.entity.StoreVisitation;
 import com.startupheroes_experimental.courier_tracking.store.repository.StoreVisitationRepository;

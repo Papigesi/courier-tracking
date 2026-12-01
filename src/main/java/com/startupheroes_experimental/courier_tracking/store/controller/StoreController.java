@@ -20,9 +20,9 @@ public class StoreController {
         this.storeService = storeService;
     }
 
-    @GetMapping("/{store_id}")
-    public ResponseEntity<Store> getStoreById(@PathVariable Long store_id) {
-        Store store = storeService.findById(store_id);
+    @GetMapping("/{storeId}")
+    public ResponseEntity<Store> getStoreById(@PathVariable Long storeId) {
+        Store store = storeService.findById(storeId);
         return ResponseEntity.ok(store);
     }
 

@@ -1,4 +1,4 @@
-package com.startupheroes_experimental.courier_tracking.store;
+package com.startupheroes_experimental.courier_tracking.store.event;
 
 import lombok.Builder;
 

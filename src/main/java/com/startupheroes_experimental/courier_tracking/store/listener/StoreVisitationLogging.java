@@ -1,6 +1,6 @@
 package com.startupheroes_experimental.courier_tracking.store.listener;
 
-import com.startupheroes_experimental.courier_tracking.store.StoreVisitationEvent;
+import com.startupheroes_experimental.courier_tracking.store.event.StoreVisitationEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;

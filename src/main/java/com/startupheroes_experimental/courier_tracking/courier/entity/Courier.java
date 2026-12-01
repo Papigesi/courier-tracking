@@ -20,7 +20,7 @@ public class Courier {
     @Column(name="courier_id")
     private Long courierId;
 
-    @Column(name="full_name")
+    @Column(name="full_name", nullable=false)
     private String fullName;
 
     @Builder.Default

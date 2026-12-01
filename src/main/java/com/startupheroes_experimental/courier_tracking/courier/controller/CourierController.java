@@ -29,7 +29,7 @@ public class CourierController {
     }
 
     @PostMapping
-    public ResponseEntity<CourierResponseDto> addCourier(@RequestBody CourierRequestDto courierDto) {
+    public ResponseEntity<CourierResponseDto> addCourier(@Valid @RequestBody CourierRequestDto courierDto) {
         CourierResponseDto savedCourier = courierService.save(courierDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(savedCourier);
     }
