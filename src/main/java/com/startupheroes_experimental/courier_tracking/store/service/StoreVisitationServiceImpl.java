@@ -5,6 +5,7 @@ import com.startupheroes_experimental.courier_tracking.courier.entity.CourierLoc
 import com.startupheroes_experimental.courier_tracking.courier.event.CourierProximityEvent;
 import com.startupheroes_experimental.courier_tracking.courier.repository.CourierLocationRepository;
 import com.startupheroes_experimental.courier_tracking.courier.repository.CourierRepository;
+import com.startupheroes_experimental.courier_tracking.monitoring.StoreMetrics;
 import com.startupheroes_experimental.courier_tracking.store.event.StoreVisitationEvent;
 import com.startupheroes_experimental.courier_tracking.store.entity.Store;
 import com.startupheroes_experimental.courier_tracking.store.entity.StoreVisitation;
@@ -29,20 +30,22 @@ public class StoreVisitationServiceImpl implements StoreVisitationService {
     private final CourierRepository courierRepository;
     private final CourierLocationRepository courierLocationRepository;
     private final ApplicationEventPublisher eventPublisher;
-
+    private final StoreMetrics storeMetrics;
 
     public StoreVisitationServiceImpl(StoreService storeService,
                                       StoreVisitationRepository storeVisitRepository,
                                       DistanceCalculationService  calculationService,
                                       CourierRepository  courierRepository,
                                       CourierLocationRepository courierLocationRepository,
-                                      ApplicationEventPublisher eventPublisher) {
+                                      ApplicationEventPublisher eventPublisher,
+                                      StoreMetrics storeMetrics) {
         this.storeService = storeService;
         this.storeVisitRepository = storeVisitRepository;
         this.calculationService = calculationService;
         this.courierRepository  = courierRepository;
         this.courierLocationRepository = courierLocationRepository;
         this.eventPublisher = eventPublisher;
+        this.storeMetrics = storeMetrics;
     }
 
     @Override
@@ -73,8 +76,12 @@ public class StoreVisitationServiceImpl implements StoreVisitationService {
             }
 
             // If it is already within range at the previous location, there is no need to store it again
-            if ((prevLoc == null || prevDistance > RADIUS) && isVisitAllowed(event, store)) {
-                saveStoreVisitation(event, store);
+            if (prevLoc == null || prevDistance > RADIUS) {
+                if (isVisitAllowed(event, store)) {
+                    saveStoreVisitation(event, store);
+                } else {
+                    storeMetrics.incrementIgnoredReentry();
+                }
             }
         }
     }

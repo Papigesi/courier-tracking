@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 20s
+
+scrape_configs:
+  - job_name: "courier-tracking"
+    metrics_path: "/actuator/prometheus"
+
+    basic_auth:
+      username: monitoring
+      password_file: /run/secrets/monitoring_password
+
+    static_configs:
+      - targets: ["app:8080"]

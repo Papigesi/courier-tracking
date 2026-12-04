@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Getter
 @Setter
@@ -35,5 +36,5 @@ public class Courier {
 
     @Builder.Default
     @Column(name="last_time", nullable=false)
-    private Instant lastTime = Instant.now();
+    private Instant lastTime = Instant.now().truncatedTo(ChronoUnit.MICROS);
 }

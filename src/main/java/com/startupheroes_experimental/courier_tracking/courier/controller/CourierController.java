@@ -4,6 +4,7 @@ import com.startupheroes_experimental.courier_tracking.courier.dto.CourierReques
 import com.startupheroes_experimental.courier_tracking.courier.dto.CourierResponseDto;
 import com.startupheroes_experimental.courier_tracking.courier.dto.Geolocation;
 import com.startupheroes_experimental.courier_tracking.courier.service.CourierService;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,7 +19,7 @@ public class CourierController {
 
     private final CourierService courierService;
 
-    public CourierController(CourierService courierService) {
+    public CourierController(MeterRegistry registry, CourierService courierService) {
         this.courierService = courierService;
     }
 

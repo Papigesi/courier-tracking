@@ -9,12 +9,19 @@ import com.startupheroes_experimental.courier_tracking.courier.event.CourierProx
 import com.startupheroes_experimental.courier_tracking.courier.repository.CourierLocationRepository;
 import com.startupheroes_experimental.courier_tracking.courier.repository.CourierRepository;
 import com.startupheroes_experimental.courier_tracking.exception.ResourceNotFoundException;
+import com.startupheroes_experimental.courier_tracking.monitoring.CourierMetrics;
 import com.startupheroes_experimental.courier_tracking.strategy.DistanceCalculationService;
+import io.micrometer.core.instrument.Timer;
 import jakarta.transaction.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.parameters.P;
 import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 
 @Service
@@ -24,71 +31,108 @@ public class CourierServiceImpl implements CourierService {
     private final CourierLocationRepository courierLocationRepository;
     private final DistanceCalculationService calculationService;
     private final ApplicationEventPublisher eventPublisher;
+    private final CourierMetrics courierMetrics;
 
     public CourierServiceImpl(
             CourierRepository courierRepository,
             CourierLocationRepository courierLocationRepository,
             DistanceCalculationService calculationService,
-            ApplicationEventPublisher  eventPublisher) {
+            ApplicationEventPublisher  eventPublisher,
+            CourierMetrics courierMetrics) {
         this.courierRepository = courierRepository;
         this.courierLocationRepository = courierLocationRepository;
         this.calculationService = calculationService;
         this.eventPublisher = eventPublisher;
+        this.courierMetrics = courierMetrics;
     }
 
     @Override
+    @PreAuthorize("""
+            hasRole('ADMIN') or
+            (hasRole('COURIER') and
+            @courierAuthorization.owns(
+                authentication.name, #geolocation.courierId()
+            ))
+            """)
     @Transactional
-    public void processCourier(Geolocation geolocation) {
-        Long courierId = geolocation.courierId();
-        Courier courier = courierRepository.findByIdForUpdate(courierId)
-                .orElseThrow(() -> new ResourceNotFoundException(Courier.class, courierId));
+    public void processCourier(@P("geolocation") Geolocation geolocation) {
+        Timer.Sample sample = courierMetrics.startProcessingTimer();
 
-        CourierLocation courierLocation = CourierLocation.builder()
-                .courier(courier)
-                .recordedAt(geolocation.time())
-                .lat(geolocation.lat())
-                .lng(geolocation.lng())
-                .build();
+        try {
+            Long courierId = geolocation.courierId();
+            Courier courier = courierRepository.findByIdForUpdate(courierId)
+                    .orElseThrow(() -> new ResourceNotFoundException(Courier.class, courierId));
 
-        // If the courier has sent same data, then ignore it.
-        if (courierLocationRepository.existsByCourier_CourierIdAndRecordedAt(
-                courierId, courierLocation.getRecordedAt())) {
-            return;
+            Instant recordedAt = geolocation.time()
+                    .truncatedTo(ChronoUnit.MICROS);
+
+            CourierLocation courierLocation = CourierLocation.builder()
+                    .courier(courier)
+                    .recordedAt(recordedAt)
+                    .lat(geolocation.lat())
+                    .lng(geolocation.lng())
+                    .build();
+
+            // If the courier has sent same data, then ignore it.
+            if (courierLocationRepository.existsByCourier_CourierIdAndRecordedAt(
+                    courierId, recordedAt)) {
+                courierMetrics.incrementDuplicate();
+                return;
+            }
+
+            // Check the data timestamp
+            if (courier.getLastTime() == null) {
+                updateLastLocation(courier, courierLocation);
+            } else if (courierLocation.getRecordedAt().isAfter(courier.getLastTime())) {
+                inOrderTimeProcess(courier,  courierLocation);
+            } else {
+                courierMetrics.incrementOutOfOrder();
+                disorderedTimeProcess(courier, courierLocation);
+            }
+
+            courierLocationRepository.save(courierLocation);
+            // If a courier enters a 100-meter radius of a Migros store, store courier to the db table
+            publishProximityEvent(courierLocation);
+        } finally {
+            courierMetrics.stopProcessingTimer(sample);
         }
-
-        // Check the data timestamp
-        if (courier.getLastTime() == null) {
-            updateLastLocation(courier, courierLocation);
-        } else if (courierLocation.getRecordedAt().isAfter(courier.getLastTime())) {
-            inOrderTimeProcess(courier,  courierLocation);
-        } else {
-            disorderedTimeProcess(courier, courierLocation);
-        }
-
-        courierLocationRepository.save(courierLocation);
-        // If a courier enters a 100-meter radius of a Migros store, store courier to the db table
-        publishProximityEvent(courierLocation);
     }
 
     @Override
-    public Double getTotalTravelDistance(Long courierId) {
+    @PreAuthorize("""
+            hasRole('ADMIN') or
+            (hasRole('COURIER') and
+            @courierAuthorization.owns(
+                authentication.name, #courierId
+            ))
+            """)
+    public Double getTotalTravelDistance(@P("courierId") Long courierId) {
         Courier theCourier = findCourierOrThrow(courierId);
         return theCourier.getTotalTravelDistance();
     }
 
     @Override
-    public CourierResponseDto getCourierById(Long id) {
+    @PreAuthorize("""
+            hasRole('ADMIN') or
+            (hasRole('COURIER') and
+            @courierAuthorization.owns(
+                authentication.name, #id
+            ))
+            """)
+    public CourierResponseDto getCourierById(@P("id") Long id) {
         Courier courier = findCourierOrThrow(id);
         return CourierResponseDto.toDto(courier);
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public Page<CourierResponseDto> getAllCouriers(Pageable pageable) {
         return courierRepository.findAll(pageable)
                 .map(CourierResponseDto::toDto);
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public CourierResponseDto save(CourierRequestDto courierDto) {
         // Save new courier
@@ -96,6 +140,7 @@ public class CourierServiceImpl implements CourierService {
                 .fullName(courierDto.fullName())
                 .lastLat(courierDto.lat())
                 .lastLng(courierDto.lng())
+                .lastTime(Instant.now().truncatedTo(ChronoUnit.MICROS))
                 .build();
         courierRepository.save(newCourier);
 
